@@ -32,6 +32,16 @@ export function AuthProvider({ children }) {
     return res.user;
   };
 
+  const register = async (payload) => {
+    const res = await apiRequest('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    setStoredToken(res.token);
+    setUser(res.user);
+    return res.user;
+  };
+
   const logout = async () => {
     try {
       await apiRequest('/auth/logout', { method: 'POST' });
@@ -41,7 +51,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   );

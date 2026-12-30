@@ -86,3 +86,49 @@ def test_auth_login_rbac_and_user_management(client):
     actions = [x['action'] for x in r_logs.get_json()['audit_logs']]
     assert 'USER_CREATED' in actions
     assert 'LOGIN_SUCCESS' in actions
+
+
+def test_public_user_registration(client):
+    test_client, _ = client
+
+    # Public branch list works without auth
+    r_br = test_client.get('/api/auth/branches')
+    assert r_br.status_code == 200
+    branches = r_br.get_json()['branches']
+    assert len(branches) == 3
+
+    # Self-registration always forces pharmacist role even if admin is supplied
+    r_reg = test_client.post('/api/auth/register', json={
+        'full_name': 'Asha Nair',
+        'username': 'asha.nair',
+        'email': 'asha@example.com',
+        'password': 'securePassword1',
+        'role': 'admin',
+        'branch_id': branches[1]['id'],
+    })
+    assert r_reg.status_code == 201
+    reg_data = r_reg.get_json()
+    assert reg_data['user']['role'] == 'pharmacist'
+    assert reg_data['user']['branch_id'] == branches[1]['id']
+    assert reg_data['token']
+
+    # Issued token works immediately on /api/auth/me
+    r_me = test_client.get('/api/auth/me', headers={'Authorization': f"Bearer {reg_data['token']}"})
+    assert r_me.status_code == 200
+    assert r_me.get_json()['user']['username'] == 'asha.nair'
+
+    # Case-insensitive duplicate username rejected
+    r_dup = test_client.post('/api/auth/register', json={
+        'full_name': 'Duplicate',
+        'username': 'Asha.Nair',
+        'password': 'securePassword2',
+    })
+    assert r_dup.status_code == 409
+
+    # Short password rejected
+    r_short = test_client.post('/api/auth/register', json={
+        'full_name': 'Short Pass',
+        'username': 'shorty',
+        'password': '123',
+    })
+    assert r_short.status_code == 400
