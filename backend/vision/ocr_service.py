@@ -10,6 +10,7 @@ import calendar
 import io
 import os
 import re
+import shutil
 from datetime import datetime
 import cv2
 import numpy as np
@@ -21,6 +22,9 @@ _EASYOCR_READER = None
 def _find_tesseract_cmd():
     candidates = [
         os.environ.get('TESSERACT_CMD', ''),
+        shutil.which('tesseract') or '',
+        r'/usr/bin/tesseract',
+        r'/usr/local/bin/tesseract',
         r'C:\Program Files\Tesseract-OCR\tesseract.exe',
         r'C:\Program Files (x86)\Tesseract-OCR\tesseract.exe',
     ]
