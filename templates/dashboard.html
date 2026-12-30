@@ -1,0 +1,262 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - MediStock{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between mb-4 gap-3">
+    <div>
+        <h3 class="fw-bold mb-1" style="letter-spacing: -0.02em;">{{ _('dashboard_title') }}</h3>
+        <p class="text-muted small mb-0">{{ _('dashboard_subtitle') }}</p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <a href="{{ url_for('medicines.add_medicine') }}" class="btn btn-primary-green btn-sm d-flex align-items-center gap-1 shadow-sm">
+            <i class="bi bi-plus-lg"></i> {{ _('btn_add_medicine') }}
+        </a>
+        <a href="{{ url_for('inventory.list_batches') }}" class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1 bg-white">
+            <i class="bi bi-boxes"></i> {{ _('btn_manage_stock') }}
+        </a>
+    </div>
+</div>
+
+<!-- =======================================================================
+     1. TOP KPI SUMMARY CARDS
+     ======================================================================= -->
+<div class="row g-3 mb-4">
+    <!-- Card 1: Total Medicines -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card card-hover kpi-card h-100">
+            <div class="d-flex align-items-center">
+                <div>
+                    <div class="kpi-title">{{ _('kpi_total_medicines') }}</div>
+                    <div class="kpi-value">{{ metrics.total_medicines }}</div>
+                    <div class="kpi-sub"><span class="text-success fw-semibold">{{ _('kpi_active_catalog') }}</span></div>
+                </div>
+                <div class="kpi-icon-circle kpi-green">
+                    <i class="bi bi-prescription2"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Card 2: Total Stock Units -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card card-hover kpi-card h-100">
+            <div class="d-flex align-items-center">
+                <div>
+                    <div class="kpi-title">{{ _('kpi_available_stock') }}</div>
+                    <div class="kpi-value">{{ metrics.available_stock }}</div>
+                    <div class="kpi-sub">{{ metrics.total_stock }} {{ _('kpi_physical_units') }}</div>
+                </div>
+                <div class="kpi-icon-circle kpi-blue">
+                    <i class="bi bi-box-seam"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Card 3: Expired Medicines -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card card-hover kpi-card h-100">
+            <div class="d-flex align-items-center">
+                <div>
+                    <div class="kpi-title">{{ _('kpi_expired_batches') }}</div>
+                    <div class="kpi-value text-danger">{{ metrics.expired_batches_count }}</div>
+                    <div class="kpi-sub">
+                        <span class="text-danger fw-semibold">{{ metrics.expired_stock_units }}</span> {{ _('kpi_quarantined') }}
+                    </div>
+                </div>
+                <div class="kpi-icon-circle kpi-red">
+                    <i class="bi bi-calendar-x"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Card 4: Low Stock Medicines -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card card-hover kpi-card h-100">
+            <div class="d-flex align-items-center">
+                <div>
+                    <div class="kpi-title">{{ _('kpi_low_stock') }}</div>
+                    <div class="kpi-value text-warning">{{ metrics.low_stock_count }}</div>
+                    <div class="kpi-sub">
+                        <a href="{{ url_for('inventory.low_stock_alerts') }}" class="text-decoration-none text-warning fw-semibold">
+                            {{ _('kpi_view_deficits') }} &rarr;
+                        </a>
+                    </div>
+                </div>
+                <div class="kpi-icon-circle kpi-orange">
+                    <i class="bi bi-exclamation-triangle"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- =======================================================================
+     2. URGENT EXPIRY ALERT BANNER (If any batches expired or <= 7 days)
+     ======================================================================= -->
+{% if expiry.urgent_alerts %}
+<div class="alert alert-danger border-0 shadow-sm rounded-3 mb-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
+    <div class="d-flex align-items-center gap-3">
+        <span class="fs-4"><i class="bi bi-shield-exclamation text-danger"></i></span>
+        <div>
+            <span class="fw-bold text-danger d-block">{{ _('urgent_expiry_notice') }}</span>
+            <span class="small text-danger-emphasis">
+                {{ expiry.expired_count }} {{ _('urgent_expiry_desc') }}
+            </span>
+        </div>
+    </div>
+    <a href="{{ url_for('inventory.expiry_management') }}" class="btn btn-sm btn-danger px-3 py-1 fw-semibold">
+        {{ _('open_expiry_center') }}
+    </a>
+</div>
+{% endif %}
+
+<!-- =======================================================================
+     3. INTERACTIVE INVENTORY CHARTS
+     ======================================================================= -->
+<div class="row g-3 mb-4">
+    <!-- Chart 1: Stock by Category -->
+    <div class="col-12 col-lg-8">
+        <div class="card h-100 p-3 p-md-4">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h5 class="fw-bold mb-0 text-dark fs-6">
+                    <i class="bi bi-bar-chart-fill text-success me-2"></i>{{ _('chart_category_stock') }}
+                </h5>
+                <span class="badge bg-light text-muted border">{{ _('chart_units') }}</span>
+            </div>
+            <div style="height: 280px; position: relative;">
+                <canvas id="categoryStockChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chart 2: Expiry Status Breakdown -->
+    <div class="col-12 col-lg-4">
+        <div class="card h-100 p-3 p-md-4">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h5 class="fw-bold mb-0 text-dark fs-6">
+                    <i class="bi bi-pie-chart-fill text-success me-2"></i>{{ _('chart_expiry_breakdown') }}
+                </h5>
+                <span class="badge bg-light text-muted border">{{ _('chart_batches') }}</span>
+            </div>
+            <div style="height: 280px; position: relative;">
+                <canvas id="expiryBreakdownChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- =======================================================================
+     4. RECENT MOVEMENTS & LOW-STOCK TABLES
+     ======================================================================= -->
+<div class="row g-3">
+    <!-- Left Column: Recent Stock Movements -->
+    <div class="col-12 col-lg-7">
+        <div class="card p-3 p-md-4 h-100">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h5 class="fw-bold mb-0 text-dark fs-6">
+                    <i class="bi bi-arrow-left-right text-success me-2"></i>{{ _('recent_movements') }}
+                </h5>
+                <a href="{{ url_for('inventory.movements_history') }}" class="btn btn-sm btn-light border text-muted">
+                    {{ _('view_full_log') }} &rarr;
+                </a>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead>
+                        <tr>
+                            <th>{{ _('th_type') }}</th>
+                            <th>{{ _('th_details') }}</th>
+                            <th>{{ _('th_qty') }}</th>
+                            <th>{{ _('th_date_time') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if metrics.recent_movements %}
+                            {% for m in metrics.recent_movements %}
+                            <tr>
+                                <td>
+                                    {% if m.movement_type == 'IN' %}
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                            <i class="bi bi-box-arrow-in-down me-1"></i>IN
+                                        </span>
+                                    {% elif m.movement_type == 'OUT' %}
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                                            <i class="bi bi-box-arrow-up me-1"></i>DISP
+                                        </span>
+                                    {% elif m.movement_type == 'DISPOSAL' %}
+                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
+                                            <i class="bi bi-trash me-1"></i>DISP
+                                        </span>
+                                    {% else %}
+                                        <span class="badge bg-warning-subtle text-warning border border-warning-subtle">
+                                            <i class="bi bi-sliders me-1"></i>ADJ
+                                        </span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="fw-semibold text-dark">{{ m.medicine_name }}</div>
+                                    <small class="text-muted font-monospace">Batch: {{ m.batch_number }}</small>
+                                </td>
+                                <td>
+                                    <span class="fw-bold">{{ m.quantity }}</span>
+                                </td>
+                                <td class="text-muted small">
+                                    {{ m.movement_date|format_date('%d %b, %H:%M') }}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="4" class="text-center py-4 text-muted">{{ _('no_movements_yet') }}</td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Low Stock Quick Watch -->
+    <div class="col-12 col-lg-5">
+        <div class="card p-3 p-md-4 h-100">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h5 class="fw-bold mb-0 text-dark fs-6">
+                    <i class="bi bi-bell-fill text-warning me-2"></i>{{ _('low_stock_watchlist') }}
+                </h5>
+                <a href="{{ url_for('inventory.low_stock_alerts') }}" class="btn btn-sm btn-light border text-muted">
+                    {{ _('view_all') }} &rarr;
+                </a>
+            </div>
+
+            {% if metrics.low_stock_items %}
+                <ul class="list-group list-group-flush">
+                    {% for item in metrics.low_stock_items %}
+                    <li class="list-group-item px-0 py-2 d-flex align-items-center justify-content-between">
+                        <div>
+                            <div class="fw-semibold text-dark">{{ item.name }}</div>
+                            <small class="text-muted">{{ item.category }} &bull; Min: {{ item.min_stock_level }} {{ item.unit }}</small>
+                        </div>
+                        <div class="text-end">
+                            <span class="badge bg-danger px-2 py-1">
+                                {{ item.available_stock }} {{ item.unit }}
+                            </span>
+                            <small class="d-block text-danger fw-semibold" style="font-size: 0.72rem;">Deficit: -{{ item.deficit }}</small>
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <div class="text-center py-5 text-muted">
+                    <i class="bi bi-shield-check text-success fs-1 d-block mb-2"></i>
+                    {{ _('all_stock_healthy') }}
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+

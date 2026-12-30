@@ -1,0 +1,299 @@
+{% extends 'base.html' %}
+
+{% block title %}Reports & Auditing - MediStock{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between mb-4 gap-3 no-print">
+    <div>
+        <h3 class="fw-bold mb-1" style="letter-spacing: -0.02em;">Pharmacy Intelligence Reports</h3>
+        <p class="text-muted small mb-0">Generate, analyze, print, and export CSV logs for inventory audits and compliance.</p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm bg-white d-flex align-items-center gap-1" onclick="window.print()">
+            <i class="bi bi-printer"></i> Print Report
+        </button>
+        <a href="{{ url_for('reports.export_csv', type=active_tab) }}" class="btn btn-primary-green btn-sm d-flex align-items-center gap-1 shadow-sm">
+            <i class="bi bi-file-earmark-spreadsheet"></i> Export CSV
+        </a>
+    </div>
+</div>
+
+<!-- =======================================================================
+     REPORT TABS
+     ======================================================================= -->
+<div class="card p-2 mb-4 no-print">
+    <ul class="nav nav-pills nav-fill">
+        <li class="nav-item">
+            <a class="nav-link {% if active_tab == 'inventory' %}active bg-success{% endif %}" href="{{ url_for('reports.index', tab='inventory') }}">
+                <i class="bi bi-boxes me-1"></i> Inventory Stock
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if active_tab == 'low_stock' %}active bg-warning text-dark{% endif %}" href="{{ url_for('reports.index', tab='low_stock') }}">
+                <i class="bi bi-exclamation-triangle me-1"></i> Low Stock ({{ low_stock_data|length }})
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if active_tab == 'expired' %}active bg-danger{% endif %}" href="{{ url_for('reports.index', tab='expired') }}">
+                <i class="bi bi-calendar-x me-1"></i> Expired Stock ({{ expired_data|length }})
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if active_tab == 'upcoming' %}active bg-info text-white{% endif %}" href="{{ url_for('reports.index', tab='upcoming') }}">
+                <i class="bi bi-alarm me-1"></i> Upcoming Expiry ({{ upcoming_data|length }})
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if active_tab == 'movements' %}active bg-secondary{% endif %}" href="{{ url_for('reports.index', tab='movements') }}">
+                <i class="bi bi-arrow-left-right me-1"></i> Movements Log
+            </a>
+        </li>
+    </ul>
+</div>
+
+<!-- Print Header (Only visible on print) -->
+<div class="d-none d-print-block mb-4 text-center">
+    <h2>MediStock - Pharmacy Management System</h2>
+    <h5>Official Report: {{ active_tab|upper }} REPORT</h5>
+    <p class="small text-muted">Generated on: {{ generated_date }}</p>
+    <hr>
+</div>
+
+<!-- =======================================================================
+     TAB 1: COMPLETE INVENTORY REPORT
+     ======================================================================= -->
+{% if active_tab == 'inventory' %}
+<div class="card">
+    <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold mb-0 text-dark">Comprehensive Medicine Inventory Report</h6>
+        <span class="badge bg-light text-muted border">{{ inventory_data|length }} catalog items</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>#ID</th>
+                    <th>Medicine</th>
+                    <th>Generic Formula</th>
+                    <th>Category</th>
+                    <th>Safety Min</th>
+                    <th>Physical Stock</th>
+                    <th>Available (Non-Expired)</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in inventory_data %}
+                <tr>
+                    <td class="text-muted">#{{ m.id }}</td>
+                    <td class="fw-bold text-dark">{{ m.name }}</td>
+                    <td class="text-muted small">{{ m.generic_name }}</td>
+                    <td><span class="badge bg-light text-dark border">{{ m.category }}</span></td>
+                    <td>{{ m.min_stock_level }} {{ m.unit }}</td>
+                    <td>{{ m.total_physical_stock }} {{ m.unit }}</td>
+                    <td class="fw-bold text-success">{{ m.available_stock }} {{ m.unit }}</td>
+                    <td>
+                        {% if m.is_low_stock %}
+                            <span class="badge bg-warning text-dark">LOW STOCK</span>
+                        {% else %}
+                            <span class="badge bg-success">HEALTHY</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<!-- =======================================================================
+     TAB 2: LOW STOCK REPORT
+     ======================================================================= -->
+{% if active_tab == 'low_stock' %}
+<div class="card">
+    <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold mb-0 text-dark">Critical Re-Order and Deficit Report</h6>
+        <span class="badge bg-danger text-white">{{ low_stock_data|length }} medicines requiring purchase order</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>Medicine</th>
+                    <th>Category</th>
+                    <th>Available Stock</th>
+                    <th>Min Safety Buffer</th>
+                    <th>Deficit Quantity</th>
+                    <th>Suggested Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if low_stock_data %}
+                    {% for m in low_stock_data %}
+                    <tr class="table-warning-light">
+                        <td class="fw-bold text-dark">{{ m.name }}</td>
+                        <td>{{ m.category }}</td>
+                        <td class="fw-bold text-danger">{{ m.available_stock }} {{ m.unit }}</td>
+                        <td>{{ m.min_stock_level }} {{ m.unit }}</td>
+                        <td><span class="badge bg-danger text-white">-{{ m.deficit }} {{ m.unit }}</span></td>
+                        <td>Reorder minimum {{ m.deficit * 2 }} {{ m.unit }} from {{ m.manufacturer }}</td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center py-5 text-muted">No low stock items. All inventory levels are above minimum thresholds.</td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<!-- =======================================================================
+     TAB 3: EXPIRED MEDICINE REPORT
+     ======================================================================= -->
+{% if active_tab == 'expired' %}
+<div class="card">
+    <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold mb-0 text-danger">Quarantined Expired Stock Loss Report</h6>
+        <span class="badge bg-danger text-white">{{ expired_data|length }} expired batches</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>Medicine</th>
+                    <th>Batch #</th>
+                    <th>Quarantined Units</th>
+                    <th>Expiry Date</th>
+                    <th>Days Overdue</th>
+                    <th>Cost Value Loss</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if expired_data %}
+                    {% for b in expired_data %}
+                    <tr class="table-danger-light">
+                        <td class="fw-bold text-dark">{{ b.medicine_name }}</td>
+                        <td class="font-monospace">{{ b.batch_number }}</td>
+                        <td class="fw-bold text-danger">{{ b.current_quantity }} {{ b.unit }}</td>
+                        <td class="text-danger fw-semibold">{{ b.expiry_date|format_date }}</td>
+                        <td class="text-danger fw-bold">{{ b.days_remaining|abs }} days</td>
+                        <td class="text-danger fw-bold">₹{{ "%.2f"|format(b.purchase_price * b.current_quantity) }}</td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center py-5 text-muted">Zero expired batches in inventory! Great stock rotation!</td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<!-- =======================================================================
+     TAB 4: UPCOMING EXPIRY REPORT (WITHIN 60 DAYS)
+     ======================================================================= -->
+{% if active_tab == 'upcoming' %}
+<div class="card">
+    <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold mb-0 text-dark">Upcoming Expiration Forecast Report (Next 60 Days)</h6>
+        <span class="badge bg-warning text-dark">{{ upcoming_data|length }} batches nearing expiry</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>Medicine</th>
+                    <th>Batch #</th>
+                    <th>Units Remaining</th>
+                    <th>Expiry Date</th>
+                    <th>Days Left</th>
+                    <th>Urgency Level</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if upcoming_data %}
+                    {% for b in upcoming_data %}
+                    <tr>
+                        <td class="fw-bold text-dark">{{ b.medicine_name }}</td>
+                        <td class="font-monospace">{{ b.batch_number }}</td>
+                        <td>{{ b.current_quantity }} {{ b.unit }}</td>
+                        <td class="fw-semibold">{{ b.expiry_date|format_date }}</td>
+                        <td class="fw-bold {% if b.days_remaining <= 7 %}text-danger{% else %}text-warning{% endif %}">
+                            {{ b.days_remaining }} days
+                        </td>
+                        <td>
+                            <span class="badge-status {{ b.badge_class }}">{{ b.label }}</span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center py-5 text-muted">No batches expiring within the next 60 days.</td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<!-- =======================================================================
+     TAB 5: STOCK MOVEMENT AUDIT REPORT
+     ======================================================================= -->
+{% if active_tab == 'movements' %}
+<div class="card">
+    <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold mb-0 text-dark">Stock Movements &amp; Audit Trail</h6>
+        <span class="badge bg-light text-muted border">Recent 100 transactions</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>Date &amp; Time</th>
+                    <th>Type</th>
+                    <th>Medicine &amp; Batch</th>
+                    <th>Qty</th>
+                    <th>Reason / Details</th>
+                    <th>Ref #</th>
+                    <th>User</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in movements_data %}
+                <tr>
+                    <td class="text-muted small">{{ m.movement_date|format_date('%d %b %Y, %H:%M') }}</td>
+                    <td>
+                        {% if m.movement_type == 'IN' %}
+                            <span class="badge bg-success-subtle text-success border border-success-subtle">IN (Stock Received)</span>
+                        {% elif m.movement_type == 'OUT' %}
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle">OUT (Dispensed)</span>
+                        {% elif m.movement_type == 'DISPOSAL' %}
+                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle">DISPOSAL</span>
+                        {% else %}
+                            <span class="badge bg-warning-subtle text-warning border border-warning-subtle">ADJUSTMENT</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="fw-bold text-dark">{{ m.medicine_name }}</div>
+                        <small class="text-muted font-monospace">Batch: {{ m.batch_number }}</small>
+                    </td>
+                    <td class="fw-bold text-dark">{{ m.quantity }}</td>
+                    <td class="small">{{ m.reason }}</td>
+                    <td class="font-monospace small text-muted">{{ m.reference_no or '-' }}</td>
+                    <td class="small text-muted">{{ m.staff_name or 'System' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+

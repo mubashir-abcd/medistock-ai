@@ -1,0 +1,196 @@
+{% extends 'base.html' %}
+
+{% block title %}Medicines Catalog - MediStock{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between mb-4 gap-3">
+    <div>
+        <h3 class="fw-bold mb-1" style="letter-spacing: -0.02em;">Medicines Directory</h3>
+        <p class="text-muted small mb-0">Manage pharmaceutical master catalog, dosage forms, and minimum stock threshold criteria.</p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <a href="{{ url_for('medicines.add_medicine') }}" class="btn btn-primary-green btn-sm d-flex align-items-center gap-1 shadow-sm">
+            <i class="bi bi-plus-lg"></i> Add New Medicine
+        </a>
+    </div>
+</div>
+
+<!-- =======================================================================
+     SEARCH & FILTER BAR
+     ======================================================================= -->
+<div class="card p-3 mb-4">
+    <form method="GET" action="{{ url_for('medicines.list_medicines') }}" class="row g-2 align-items-center">
+        <!-- Search Input -->
+        <div class="col-12 col-md-5">
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-white text-muted"><i class="bi bi-search"></i></span>
+                <input type="text" class="form-control" name="q" value="{{ search_query }}" placeholder="Search by brand name, generic formula, manufacturer...">
+            </div>
+        </div>
+
+        <!-- Category Dropdown Filter -->
+        <div class="col-12 col-md-4">
+            <select class="form-select form-select-sm" name="category" onchange="this.form.submit()">
+                <option value="">All Categories ({{ categories|length }})</option>
+                {% for cat in categories %}
+                    <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Filter Buttons -->
+        <div class="col-12 col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-sm btn-primary-green w-50">
+                <i class="bi bi-funnel me-1"></i> Filter
+            </button>
+            <a href="{{ url_for('medicines.list_medicines') }}" class="btn btn-sm btn-light border w-50">
+                Reset
+            </a>
+        </div>
+    </form>
+</div>
+
+<!-- =======================================================================
+     MEDICINES DATA TABLE
+     ======================================================================= -->
+<div class="card">
+    <div class="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
+        <h6 class="fw-bold mb-0 text-dark">
+            Showing {{ medicines|length }} of {{ total_items }} registered medicines
+        </h6>
+        <span class="badge bg-light text-muted border">Page {{ current_page }} of {{ total_pages }}</span>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th style="width: 50px;">#ID</th>
+                    <th>Medicine Details</th>
+                    <th>Category</th>
+                    <th>Manufacturer</th>
+                    <th>Min Level</th>
+                    <th>Current Stock</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if medicines %}
+                    {% for m in medicines %}
+                    <tr>
+                        <td class="text-muted fw-semibold">#{{ m.id }}</td>
+                        <td>
+                            <div class="fw-bold text-dark">
+                                {{ m.name }}
+                                {% if m.name_kn %}
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle ms-1" style="font-size: 0.78rem;">{{ m.name_kn }}</span>
+                                {% endif %}
+                            </div>
+                            <small class="text-muted d-block">{{ m.generic_name }}</small>
+                            {% if m.description %}
+                                <small class="text-secondary fst-italic" style="font-size: 0.78rem;">{{ m.description[:60] }}{% if m.description|length > 60 %}...{% endif %}</small>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge bg-light text-dark border">{{ m.category }}</span>
+                        </td>
+                        <td class="text-muted small">{{ m.manufacturer }}</td>
+                        <td>
+                            <span class="badge bg-secondary-subtle text-dark border">{{ m.min_stock_level }} {{ m.unit }}</span>
+                        </td>
+                        <td>
+                            {% if m.total_units == 0 %}
+                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
+                                    <i class="bi bi-x-circle me-1"></i>Out of Stock
+                                </span>
+                            {% elif m.total_units < m.min_stock_level %}
+                                <span class="badge bg-warning-subtle text-warning border border-warning-subtle">
+                                    <i class="bi bi-exclamation-triangle me-1"></i>{{ m.total_units }} {{ m.unit }} (Low)
+                                </span>
+                            {% else %}
+                                <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                    <i class="bi bi-check2-circle me-1"></i>{{ m.total_units }} {{ m.unit }}
+                                </span>
+                            {% endif %}
+                            <small class="d-block text-muted" style="font-size: 0.75rem;">{{ m.batch_count }} active batch(es)</small>
+                        </td>
+                        <td class="text-end">
+                            <div class="btn-group btn-group-sm">
+                                <a href="{{ url_for('inventory.list_batches', medicine_id=m.id) }}" class="btn btn-light border text-muted" title="View Batches">
+                                    <i class="bi bi-boxes"></i>
+                                </a>
+                                <a href="{{ url_for('medicines.edit_medicine', med_id=m.id) }}" class="btn btn-light border text-primary" title="Edit Medicine">
+                                    <i class="bi bi-pencil-square"></i>
+                                </a>
+                                <button type="button" class="btn btn-light border text-danger" data-bs-toggle="modal" data-bs-target="#deleteModal{{ m.id }}" title="Delete / Archive Medicine">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+
+                            <!-- Delete Confirmation Modal -->
+                            <div class="modal fade" id="deleteModal{{ m.id }}" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog modal-dialog-centered">
+                                    <div class="modal-content text-start">
+                                        <div class="modal-header border-0 pb-0">
+                                            <h5 class="modal-title fw-bold text-danger">
+                                                <i class="bi bi-exclamation-triangle-fill me-2"></i>Confirm Medicine Deletion
+                                            </h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <div class="modal-body py-3">
+                                            <p class="mb-2">Are you sure you want to remove <strong>{{ m.name }}</strong> from active catalog?</p>
+                                            <div class="alert alert-info py-2 px-3 small mb-0">
+                                                <i class="bi bi-shield-check me-1"></i>
+                                                <strong>Safe Archiving:</strong> If this medicine has associated stock or transaction history, it will be safely archived without deleting past financial records.
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer border-0 pt-0">
+                                            <button type="button" class="btn btn-sm btn-light border" data-bs-dismiss="modal">Cancel</button>
+                                            <form method="POST" action="{{ url_for('medicines.delete_medicine', med_id=m.id) }}">
+                                                <button type="submit" class="btn btn-sm btn-danger px-3">
+                                                    Yes, Safely Remove
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center py-5 text-muted">
+                            <i class="bi bi-inbox fs-1 d-block mb-2 text-secondary"></i>
+                            No medicines found matching the query criteria.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if total_pages > 1 %}
+    <div class="card-footer bg-white border-top py-3 d-flex justify-content-between align-items-center">
+        <span class="text-muted small">Showing page {{ current_page }} of {{ total_pages }}</span>
+        <nav>
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item {% if current_page <= 1 %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('medicines.list_medicines', page=current_page-1, q=search_query, category=selected_category) }}">Previous</a>
+                </li>
+                {% for p in range(1, total_pages + 1) %}
+                    <li class="page-item {% if p == current_page %}active{% endif %}">
+                        <a class="page-link" href="{{ url_for('medicines.list_medicines', page=p, q=search_query, category=selected_category) }}">{{ p }}</a>
+                    </li>
+                {% endfor %}
+                <li class="page-item {% if current_page >= total_pages %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('medicines.list_medicines', page=current_page+1, q=search_query, category=selected_category) }}">Next</a>
+                </li>
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+

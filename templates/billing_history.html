@@ -1,0 +1,219 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ _('sales_history_title') }} - MediStock{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between mb-4 gap-3">
+    <div>
+        <h3 class="fw-bold mb-1" style="letter-spacing: -0.02em;">
+            <i class="bi bi-currency-rupee text-success me-2"></i>{{ _('sales_history_title') }}
+        </h3>
+        <p class="text-muted small mb-0">{{ _('sales_history_sub') }}</p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <a href="{{ url_for('billing.pos_checkout') }}" class="btn btn-primary-green btn-sm d-flex align-items-center gap-1 shadow-sm">
+            <i class="bi bi-plus-lg"></i> {{ _('nav_billing') }}
+        </a>
+        <a href="{{ url_for('billing.export_sales_csv') }}" class="btn btn-outline-secondary btn-sm bg-white d-flex align-items-center gap-1">
+            <i class="bi bi-download"></i> {{ _('btn_export_csv') }}
+        </a>
+    </div>
+</div>
+
+<!-- =======================================================================
+     1. TODAY'S SALES KPI SUMMARY CARDS
+     ======================================================================= -->
+<div class="row g-3 mb-4">
+    <!-- Card 1: Today's Revenue -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card card-hover kpi-card h-100">
+            <div class="d-flex align-items-center">
+                <div>
+                    <div class="kpi-title">Today's Revenue</div>
+                    <div class="kpi-value text-success font-monospace">₹{{ "%.2f"|format(stats.today_revenue) }}</div>
+                    <div class="kpi-sub">Total sales collected today</div>
+                </div>
+                <div class="kpi-icon-circle kpi-green">
+                    <i class="bi bi-cash-stack"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Card 2: Today's Invoices Count -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card card-hover kpi-card h-100">
+            <div class="d-flex align-items-center">
+                <div>
+                    <div class="kpi-title">Invoices Billed</div>
+                    <div class="kpi-value font-monospace">{{ stats.today_invoices }}</div>
+                    <div class="kpi-sub">Counter patient transactions</div>
+                </div>
+                <div class="kpi-icon-circle kpi-blue">
+                    <i class="bi bi-receipt"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Card 3: Units Dispensed -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card card-hover kpi-card h-100">
+            <div class="d-flex align-items-center">
+                <div>
+                    <div class="kpi-title">Units Dispensed</div>
+                    <div class="kpi-value font-monospace">{{ stats.today_units }}</div>
+                    <div class="kpi-sub">Prescription units sold</div>
+                </div>
+                <div class="kpi-icon-circle kpi-orange">
+                    <i class="bi bi-capsule"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Card 4: Average Bill Value -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card card-hover kpi-card h-100">
+            <div class="d-flex align-items-center">
+                <div>
+                    <div class="kpi-title">Average Order Value</div>
+                    <div class="kpi-value font-monospace">₹{{ "%.2f"|format(stats.avg_bill_value) }}</div>
+                    <div class="kpi-sub">Per patient receipt</div>
+                </div>
+                <div class="kpi-icon-circle kpi-blue">
+                    <i class="bi bi-graph-up-arrow"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- =======================================================================
+     2. SEARCH & FILTER BAR
+     ======================================================================= -->
+<div class="card p-3 mb-4">
+    <form method="GET" action="{{ url_for('billing.sales_history') }}" class="row g-2 align-items-center">
+        <!-- Search Query -->
+        <div class="col-12 col-md-4">
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-white text-muted"><i class="bi bi-search"></i></span>
+                <input type="text" class="form-control" name="q" value="{{ search_query }}" placeholder="Search invoice #, customer, phone...">
+            </div>
+        </div>
+
+        <!-- Payment Method -->
+        <div class="col-6 col-md-3">
+            <select class="form-select form-select-sm" name="payment_method">
+                <option value="">All Payment Modes</option>
+                <option value="CASH" {% if selected_method == 'CASH' %}selected{% endif %}>Cash</option>
+                <option value="UPI" {% if selected_method == 'UPI' %}selected{% endif %}>UPI (PhonePe/GPay)</option>
+                <option value="CARD" {% if selected_method == 'CARD' %}selected{% endif %}>Debit / Credit Card</option>
+            </select>
+        </div>
+
+        <!-- Date Filter -->
+        <div class="col-6 col-md-3">
+            <input type="date" class="form-control form-control-sm" name="date" value="{{ selected_date }}">
+        </div>
+
+        <!-- Filter & Reset Buttons -->
+        <div class="col-12 col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-sm btn-primary-green w-50">{{ _('btn_filter') }}</button>
+            <a href="{{ url_for('billing.sales_history') }}" class="btn btn-sm btn-light border w-50">{{ _('btn_reset') }}</a>
+        </div>
+    </form>
+</div>
+
+<!-- =======================================================================
+     3. SALES INVOICES DATA TABLE
+     ======================================================================= -->
+<div class="card">
+    <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold mb-0 text-dark">
+            Showing {{ bills|length }} billing records
+        </h6>
+        <span class="text-muted small">Updated in real-time from MySQL</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>Invoice #</th>
+                    <th>Date &amp; Time</th>
+                    <th>Customer Details</th>
+                    <th>Doctor</th>
+                    <th>Items</th>
+                    <th>Payment Mode</th>
+                    <th>Subtotal</th>
+                    <th>GST</th>
+                    <th>Grand Total</th>
+                    <th class="text-end">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if bills %}
+                    {% for b in bills %}
+                    <tr>
+                        <td>
+                            <a href="{{ url_for('billing.view_invoice', bill_id=b.id) }}" class="fw-bold font-monospace text-success text-decoration-none">
+                                {{ b.invoice_no }}
+                            </a>
+                        </td>
+                        <td class="text-muted small">
+                            {{ b.created_at|format_date('%d %b %Y, %H:%M') }}
+                        </td>
+                        <td>
+                            <div class="fw-bold text-dark">{{ b.customer_name }}</div>
+                            {% if b.customer_phone %}
+                                <small class="text-muted font-monospace"><i class="bi bi-telephone me-1"></i>{{ b.customer_phone }}</small>
+                            {% endif %}
+                        </td>
+                        <td class="small text-muted">{{ b.doctor_name or '-' }}</td>
+                        <td>
+                            <span class="badge bg-light text-dark border">{{ b.item_count }} items ({{ b.total_units }} units)</span>
+                        </td>
+                        <td>
+                            {% if b.payment_method == 'UPI' %}
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                                    <i class="bi bi-qr-code me-1"></i>UPI
+                                </span>
+                            {% elif b.payment_method == 'CARD' %}
+                                <span class="badge bg-dark-subtle text-dark border">
+                                    <i class="bi bi-credit-card me-1"></i>CARD
+                                </span>
+                            {% else %}
+                                <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                    <i class="bi bi-cash me-1"></i>CASH
+                                </span>
+                            {% endif %}
+                            {% if b.payment_ref %}
+                                <small class="d-block font-monospace text-muted" style="font-size: 0.72rem;">{{ b.payment_ref }}</small>
+                            {% endif %}
+                        </td>
+                        <td class="font-monospace small">₹{{ "%.2f"|format(b.subtotal) }}</td>
+                        <td class="font-monospace small text-muted">₹{{ "%.2f"|format(b.tax_amount) }}</td>
+                        <td>
+                            <span class="fw-bold font-monospace text-dark fs-6">₹{{ "%.2f"|format(b.grand_total) }}</span>
+                        </td>
+                        <td class="text-end">
+                            <a href="{{ url_for('billing.view_invoice', bill_id=b.id) }}" class="btn btn-sm btn-light border text-primary" title="Print Invoice / View Receipt">
+                                <i class="bi bi-printer me-1"></i> Invoice
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="10" class="text-center py-5 text-muted">
+                            <i class="bi bi-receipt fs-1 d-block mb-2 text-secondary"></i>
+                            No sales records found matching the query criteria.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+

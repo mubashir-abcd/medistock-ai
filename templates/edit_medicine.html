@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+
+{% block title %}Edit {{ medicine.name }} - MediStock{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <a href="{{ url_for('medicines.list_medicines') }}" class="text-decoration-none text-muted small d-inline-flex align-items-center gap-1 mb-2">
+        <i class="bi bi-arrow-left"></i> Back to Medicines Catalog
+    </a>
+    <h3 class="fw-bold mb-1" style="letter-spacing: -0.02em;">Edit Medicine Information</h3>
+    <p class="text-muted small mb-0">Update metadata and minimum stock threshold for <strong>{{ medicine.name }}</strong> (ID #{{ medicine.id }}).</p>
+</div>
+
+<div class="row">
+    <div class="col-12 col-lg-8">
+        <div class="card p-4">
+            <form method="POST" action="{{ url_for('medicines.edit_medicine', med_id=medicine.id) }}">
+                <div class="row g-3">
+                    <!-- Brand Name -->
+                    <div class="col-12 col-md-6">
+                        <label for="name" class="form-label">Brand / Commercial Name (English) <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="name" name="name" value="{{ medicine.name }}" required>
+                    </div>
+
+                    <!-- Kannada Name -->
+                    <div class="col-12 col-md-6">
+                        <label for="name_kn" class="form-label">Medicine Name in Kannada (ಕನ್ನಡ ಹೆಸರು)</label>
+                        <input type="text" class="form-control" id="name_kn" name="name_kn" value="{{ medicine.name_kn or '' }}" placeholder="e.g. ಡೋಲೋ 650">
+                    </div>
+
+                    <!-- Generic Name -->
+                    <div class="col-12 col-md-6">
+                        <label for="generic_name" class="form-label">Generic / Active Chemical Composition <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="generic_name" name="generic_name" value="{{ medicine.generic_name }}" required>
+                    </div>
+
+                    <!-- Category -->
+                    <div class="col-12 col-md-6">
+                        <label for="category" class="form-label">Therapeutic Category <span class="text-danger">*</span></label>
+                        <select class="form-select" id="category" name="category" required>
+                            {% for cat in categories %}
+                                <option value="{{ cat }}" {% if medicine.category == cat %}selected{% endif %}>{{ cat }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <!-- Manufacturer -->
+                    <div class="col-12 col-md-6">
+                        <label for="manufacturer" class="form-label">Manufacturer / Pharma Company <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="manufacturer" name="manufacturer" value="{{ medicine.manufacturer }}" required>
+                    </div>
+
+                    <!-- Minimum Stock Level -->
+                    <div class="col-12 col-md-6">
+                        <label for="min_stock_level" class="form-label">Minimum Stock Alert Threshold <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" id="min_stock_level" name="min_stock_level" value="{{ medicine.min_stock_level }}" min="0" required>
+                    </div>
+
+                    <!-- Unit / Form -->
+                    <div class="col-12 col-md-6">
+                        <label for="unit" class="form-label">Unit of Measure / Dosage Form <span class="text-danger">*</span></label>
+                        <select class="form-select" id="unit" name="unit" required>
+                            {% for u in units %}
+                                <option value="{{ u }}" {% if medicine.unit == u %}selected{% endif %}>{{ u }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <!-- Description -->
+                    <div class="col-12">
+                        <label for="description" class="form-label">Therapeutic Indications / Notes</label>
+                        <textarea class="form-control" id="description" name="description" rows="3">{{ medicine.description or '' }}</textarea>
+                    </div>
+                </div>
+
+                <div class="d-flex align-items-center justify-content-end gap-2 mt-4 pt-3 border-top">
+                    <a href="{{ url_for('medicines.list_medicines') }}" class="btn btn-light border px-3">Cancel</a>
+                    <button type="submit" class="btn btn-primary-green px-4 fw-semibold">
+                        <i class="bi bi-check-lg me-1"></i> Update Medicine
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

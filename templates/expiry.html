@@ -1,0 +1,239 @@
+{% extends 'base.html' %}
+
+{% block title %}Expiry Management - MediStock{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between mb-4 gap-3">
+    <div>
+        <h3 class="fw-bold mb-1" style="letter-spacing: -0.02em;">Expiry Management Center</h3>
+        <p class="text-muted small mb-0">Automated classification of medicine batches based on remaining shelf life and regulatory compliance.</p>
+    </div>
+</div>
+
+<!-- =======================================================================
+     EXPIRY KPI METRICS
+     ======================================================================= -->
+<div class="row g-3 mb-4">
+    <!-- Expired -->
+    <div class="col-12 col-sm-6 col-md-4 col-xl">
+        <a href="{{ url_for('inventory.expiry_management', filter='EXPIRED') }}" class="text-decoration-none">
+            <div class="card card-hover kpi-card h-100 {% if selected_filter == 'EXPIRED' %}border-danger border-2{% endif %}">
+                <div class="kpi-title text-danger">Expired</div>
+                <div class="kpi-value text-danger">{{ summary.expired_count }}</div>
+                <div class="kpi-sub">{{ summary.expired_units }} quarantined units</div>
+            </div>
+        </a>
+    </div>
+
+    <!-- Expiring <= 7 Days -->
+    <div class="col-12 col-sm-6 col-md-4 col-xl">
+        <a href="{{ url_for('inventory.expiry_management', filter='7_DAYS') }}" class="text-decoration-none">
+            <div class="card card-hover kpi-card h-100 {% if selected_filter == '7_DAYS' %}border-danger border-2{% endif %}">
+                <div class="kpi-title text-danger-emphasis">Within 7 Days</div>
+                <div class="kpi-value text-danger">{{ summary.expiring_7d_count }}</div>
+                <div class="kpi-sub">{{ summary.expiring_7d_units }} urgent units</div>
+            </div>
+        </a>
+    </div>
+
+    <!-- Expiring <= 30 Days -->
+    <div class="col-12 col-sm-6 col-md-4 col-xl">
+        <a href="{{ url_for('inventory.expiry_management', filter='30_DAYS') }}" class="text-decoration-none">
+            <div class="card card-hover kpi-card h-100 {% if selected_filter == '30_DAYS' %}border-warning border-2{% endif %}">
+                <div class="kpi-title text-warning">Within 30 Days</div>
+                <div class="kpi-value text-warning">{{ summary.expiring_30d_count }}</div>
+                <div class="kpi-sub">{{ summary.expiring_30d_units }} warning units</div>
+            </div>
+        </a>
+    </div>
+
+    <!-- Expiring <= 60 Days -->
+    <div class="col-12 col-sm-6 col-md-4 col-xl">
+        <a href="{{ url_for('inventory.expiry_management', filter='60_DAYS') }}" class="text-decoration-none">
+            <div class="card card-hover kpi-card h-100 {% if selected_filter == '60_DAYS' %}border-info border-2{% endif %}">
+                <div class="kpi-title text-info">Within 60 Days</div>
+                <div class="kpi-value text-info">{{ summary.expiring_60d_count }}</div>
+                <div class="kpi-sub">{{ summary.expiring_60d_units }} watch units</div>
+            </div>
+        </a>
+    </div>
+
+    <!-- Safe Stock -->
+    <div class="col-12 col-sm-6 col-md-4 col-xl">
+        <a href="{{ url_for('inventory.expiry_management', filter='SAFE') }}" class="text-decoration-none">
+            <div class="card card-hover kpi-card h-100 {% if selected_filter == 'SAFE' %}border-success border-2{% endif %}">
+                <div class="kpi-title text-success">Safe (&gt; 60 Days)</div>
+                <div class="kpi-value text-success">{{ summary.safe_count }}</div>
+                <div class="kpi-sub">{{ summary.safe_units }} safe units</div>
+            </div>
+        </a>
+    </div>
+</div>
+
+<!-- =======================================================================
+     FILTER NAVIGATION PILLS
+     ======================================================================= -->
+<div class="card p-3 mb-4">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div class="d-flex align-items-center gap-1 flex-wrap">
+            <a href="{{ url_for('inventory.expiry_management') }}" class="btn btn-sm {% if not selected_filter %}btn-dark{% else %}btn-light border{% endif %}">
+                All Active Batches
+            </a>
+            <a href="{{ url_for('inventory.expiry_management', filter='EXPIRED') }}" class="btn btn-sm {% if selected_filter == 'EXPIRED' %}btn-danger{% else %}btn-outline-danger{% endif %}">
+                Expired ({{ summary.expired_count }})
+            </a>
+            <a href="{{ url_for('inventory.expiry_management', filter='7_DAYS') }}" class="btn btn-sm {% if selected_filter == '7_DAYS' %}btn-danger{% else %}btn-outline-danger{% endif %}">
+                Critical: &le; 7 Days ({{ summary.expiring_7d_count }})
+            </a>
+            <a href="{{ url_for('inventory.expiry_management', filter='30_DAYS') }}" class="btn btn-sm {% if selected_filter == '30_DAYS' %}btn-warning text-dark{% else %}btn-outline-warning{% endif %}">
+                Warning: &le; 30 Days ({{ summary.expiring_30d_count }})
+            </a>
+            <a href="{{ url_for('inventory.expiry_management', filter='60_DAYS') }}" class="btn btn-sm {% if selected_filter == '60_DAYS' %}btn-info text-white{% else %}btn-outline-info{% endif %}">
+                Notice: &le; 60 Days ({{ summary.expiring_60d_count }})
+            </a>
+            <a href="{{ url_for('inventory.expiry_management', filter='SAFE') }}" class="btn btn-sm {% if selected_filter == 'SAFE' %}btn-success{% else %}btn-outline-success{% endif %}">
+                Safe Stock ({{ summary.safe_count }})
+            </a>
+        </div>
+        <div>
+            <a href="{{ url_for('reports.export_csv', type='expired' if selected_filter == 'EXPIRED' else 'upcoming_expiry') }}" class="btn btn-sm btn-light border text-muted">
+                <i class="bi bi-download me-1"></i> Export CSV
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- =======================================================================
+     EXPIRY DATA TABLE
+     ======================================================================= -->
+<div class="card">
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>Medicine Details</th>
+                    <th>Batch #</th>
+                    <th>Available Stock</th>
+                    <th>Expiry Date</th>
+                    <th>Time Remaining</th>
+                    <th>Regulatory Status</th>
+                    <th class="text-end">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if batches %}
+                    {% for b in batches %}
+                    <tr class="{{ b.row_class }}">
+                        <td>
+                            <div class="fw-bold text-dark">{{ b.medicine_name }}</div>
+                            <small class="text-muted">{{ b.generic_name }} &bull; {{ b.category }}</small>
+                        </td>
+                        <td>
+                            <span class="font-monospace fw-semibold">{{ b.batch_number }}</span>
+                        </td>
+                        <td>
+                            <span class="fw-bold text-dark">{{ b.current_quantity }}</span> {{ b.unit }}
+                        </td>
+                        <td>
+                            <div class="fw-semibold {% if b.is_expired %}text-danger{% endif %}">
+                                {{ b.expiry_date|format_date }}
+                            </div>
+                        </td>
+                        <td>
+                            {% if b.is_expired %}
+                                <span class="text-danger fw-bold">
+                                    <i class="bi bi-exclamation-octagon-fill me-1"></i>
+                                    {{ b.days_remaining|abs }} days overdue
+                                </span>
+                            {% elif b.days_remaining == 0 %}
+                                <span class="text-danger fw-bold">Expires TODAY</span>
+                            {% else %}
+                                <span class="fw-semibold {% if b.days_remaining <= 7 %}text-danger{% elif b.days_remaining <= 30 %}text-warning{% else %}text-muted{% endif %}">
+                                    {{ b.days_remaining }} days remaining
+                                </span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge-status {{ b.badge_class }}">
+                                {% if b.is_expired %}
+                                    <i class="bi bi-x-circle-fill"></i>
+                                {% elif b.status == 'EXPIRING_7_DAYS' %}
+                                    <i class="bi bi-alarm-fill"></i>
+                                {% elif b.status == 'EXPIRING_30_DAYS' %}
+                                    <i class="bi bi-exclamation-circle-fill"></i>
+                                {% else %}
+                                    <i class="bi bi-check-circle-fill"></i>
+                                {% endif %}
+                                {{ b.label }}
+                            </span>
+                        </td>
+                        <td class="text-end">
+                            {% if b.is_expired %}
+                                <button type="button" class="btn btn-sm btn-outline-danger"
+                                        data-bs-toggle="modal" data-bs-target="#adjustModal"
+                                        data-batch-id="{{ b.id }}"
+                                        data-batch-number="{{ b.batch_number }}"
+                                        data-current-qty="{{ b.current_quantity }}">
+                                    <i class="bi bi-trash me-1"></i> Dispose
+                                </button>
+                            {% else %}
+                                <a href="{{ url_for('inventory.list_batches', medicine_id=b.medicine_id) }}" class="btn btn-sm btn-light border text-muted">
+                                    View Batch
+                                </a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center py-5 text-muted">
+                            <i class="bi bi-check2-circle text-success fs-1 d-block mb-2"></i>
+                            No medicine batches found in this category.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Include Adjust / Dispose Modal from Inventory -->
+<div class="modal fade" id="adjustModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold text-danger"><i class="bi bi-trash text-danger me-2"></i>Quarantine &amp; Dispose Expired Stock</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('inventory.adjust_batch') }}">
+                <input type="hidden" name="batch_id" id="adjustBatchId">
+                <input type="hidden" name="movement_type" value="DISPOSAL">
+                <div class="modal-body">
+                    <div class="fw-bold mb-2 text-dark" id="adjustBatchLabel">Batch Details</div>
+                    <div class="alert alert-warning py-2 small mb-3">
+                        <i class="bi bi-exclamation-triangle me-1"></i>
+                        Disposing will reduce active inventory and record an official disposal audit log.
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Quantity to Retain (Set to 0 for full destruction) <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" name="new_quantity" id="adjustNewQuantity" value="0" min="0" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Reason for Disposal <span class="text-danger">*</span></label>
+                        <textarea class="form-control" name="reason" rows="2" placeholder="Expired medicine biohazard disposal according to biomedical waste regulations." required></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Disposal Certificate / Reference</label>
+                        <input type="text" class="form-control" name="reference_no" placeholder="DISPOSAL-CERT-2026-X">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger px-4 fw-semibold">Confirm Disposal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Dashboard{% endblock %} - MediStock Pharmacy Management</title>
+
+    <!-- Prevent theme flash on page load -->
+    <script>
+        (function () {
+            try {
+                var savedTheme = localStorage.getItem('medistock_theme') === 'dark' ? 'dark' : 'light';
+                document.documentElement.setAttribute('data-theme', savedTheme);
+                document.documentElement.setAttribute('data-bs-theme', savedTheme);
+            } catch (e) {}
+        })();
+    </script>
+
+    <!-- Bootstrap 5.3 CSS (Offline Local with CDN Fallback) -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap-icons.min.css') }}">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <!-- Custom Design System -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <nav id="sidebar">
+        <a href="{{ url_for('dashboard.index') }}" class="sidebar-brand">
+            <div class="brand-icon-box">
+                <i class="bi bi-capsule-pill"></i>
+            </div>
+            <div>
+                <span class="d-block" style="line-height: 1.1;">{{ app_name }}</span>
+                <span style="font-size: 0.68rem; font-weight: 400; opacity: 0.8; letter-spacing: 0.05em; text-transform: uppercase;">{{ _('tagline') }}</span>
+            </div>
+        </a>
+
+        <ul class="sidebar-nav">
+            <li class="nav-section-title">{{ _('nav_core') }}</li>
+            
+            <!-- 1. Dashboard -->
+            <li class="nav-item">
+                <a class="nav-link {% if request.endpoint == 'dashboard.index' %}active{% endif %}" href="{{ url_for('dashboard.index') }}">
+                    <i class="bi bi-grid-1x2-fill"></i>
+                    <span>{{ _('nav_dashboard') }}</span>
+                </a>
+            </li>
+
+            <!-- 2. Medicines -->
+            <li class="nav-item">
+                <a class="nav-link {% if request.endpoint == 'medicines.list_medicines' %}active{% endif %}" href="{{ url_for('medicines.list_medicines') }}">
+                    <i class="bi bi-prescription2"></i>
+                    <span>{{ _('nav_medicines') }}</span>
+                </a>
+            </li>
+
+            <!-- 3. Add Medicine -->
+            <li class="nav-item">
+                <a class="nav-link {% if request.endpoint == 'medicines.add_medicine' %}active{% endif %}" href="{{ url_for('medicines.add_medicine') }}">
+                    <i class="bi bi-plus-circle-fill"></i>
+                    <span>{{ _('nav_add_medicine') }}</span>
+                </a>
+            </li>
+
+            <!-- 4. Inventory -->
+            <li class="nav-item">
+                <a class="nav-link {% if request.endpoint == 'inventory.list_batches' %}active{% endif %}" href="{{ url_for('inventory.list_batches') }}">
+                    <i class="bi bi-boxes"></i>
+                    <span>{{ _('nav_inventory') }}</span>
+                </a>
+            </li>
+
+            <!-- 5. Billing / POS -->
+            <li class="nav-item">
+                <a class="nav-link {% if request.endpoint == 'billing.pos_checkout' %}active{% endif %}" href="{{ url_for('billing.pos_checkout') }}">
+                    <i class="bi bi-receipt-cutoff"></i>
+                    <span>{{ _('nav_billing') }}</span>
+                    <span class="sidebar-badge badge bg-success">POS</span>
+                </a>
+            </li>
+
+            <!-- 6. Sales History -->
+            <li class="nav-item">
+                <a class="nav-link {% if request.endpoint == 'billing.sales_history' %}active{% endif %}" href="{{ url_for('billing.sales_history') }}">
+                    <i class="bi bi-currency-rupee"></i>
+                    <span>{{ _('nav_sales_history') }}</span>
+                </a>
+            </li>
+
+            <li class="nav-section-title">{{ _('nav_monitoring') }}</li>
+
+            <!-- 5. Expiry Management -->
+            <li class="nav-item">
+                <a class="nav-link {% if request.endpoint == 'inventory.expiry_management' %}active{% endif %}" href="{{ url_for('inventory.expiry_management') }}">
+                    <i class="bi bi-calendar-x-fill"></i>
+                    <span>{{ _('nav_expiry') }}</span>
+                    {% if badges.expired_count > 0 %}
+                        <span class="sidebar-badge badge bg-danger">{{ badges.expired_count }}</span>
+                    {% elif badges.expiring_soon_count > 0 %}
+                        <span class="sidebar-badge badge bg-warning text-dark">{{ badges.expiring_soon_count }}</span>
+                    {% endif %}
+                </a>
+            </li>
+
+            <!-- 6. Low Stock Alerts -->
+            <li class="nav-item">
+                <a class="nav-link {% if request.endpoint == 'inventory.low_stock_alerts' %}active{% endif %}" href="{{ url_for('inventory.low_stock_alerts') }}">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                    <span>{{ _('nav_low_stock') }}</span>
+                    {% if badges.low_stock_count > 0 %}
+                        <span class="sidebar-badge badge bg-warning text-dark">{{ badges.low_stock_count }}</span>
+                    {% endif %}
+                </a>
+            </li>
+
+            <!-- Bonus: Stock Movements -->
+            <li class="nav-item">
+                <a class="nav-link {% if request.endpoint == 'inventory.movements_history' %}active{% endif %}" href="{{ url_for('inventory.movements_history') }}">
+                    <i class="bi bi-clock-history"></i>
+                    <span>{{ _('nav_movements') }}</span>
+                </a>
+            </li>
+
+            <li class="nav-section-title">{{ _('nav_analytics') }}</li>
+
+            <!-- 7. Reports -->
+            <li class="nav-item">
+                <a class="nav-link {% if request.endpoint == 'reports.index' %}active{% endif %}" href="{{ url_for('reports.index') }}">
+                    <i class="bi bi-file-earmark-bar-graph-fill"></i>
+                    <span>{{ _('nav_reports') }}</span>
+                </a>
+            </li>
+
+            <li class="nav-section-title">{{ _('nav_account') }}</li>
+
+            <!-- 8. Logout -->
+            <li class="nav-item">
+                <a class="nav-link text-danger-emphasis" href="{{ url_for('auth.logout') }}">
+                    <i class="bi bi-box-arrow-right text-danger"></i>
+                    <span>{{ _('nav_logout') }}</span>
+                </a>
+            </li>
+        </ul>
+    </nav>
+
+    <!-- Main Content Wrapper -->
+    <div id="main-content">
+        <!-- Top Navbar -->
+        <header class="top-navbar no-print">
+            <div class="d-flex align-items-center gap-3">
+                <button class="btn btn-sm btn-light border" id="sidebarToggle" type="button" title="Toggle Sidebar">
+                    <i class="bi bi-list fs-5"></i>
+                </button>
+                <div class="d-none d-md-flex align-items-center text-muted gap-2 small">
+                    <i class="bi bi-hospital text-success"></i>
+                    <span class="fw-semibold">{{ _('hospital_name') }}</span>
+                    <span class="text-secondary">|</span>
+                    <i class="bi bi-clock"></i>
+                    <span id="liveClock">Loading time...</span>
+                </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+                <!-- Light / Dark Theme Toggle -->
+                <button type="button"
+                        class="theme-toggle-btn shadow-sm"
+                        id="themeToggle"
+                        data-theme-toggle
+                        aria-label="Switch to Dark Mode"
+                        title="Switch to Dark Mode">
+                    <i class="bi bi-moon-stars-fill theme-icon-moon"></i>
+                    <i class="bi bi-sun-fill theme-icon-sun"></i>
+                    <span class="d-none d-sm-inline theme-label">Dark</span>
+                </button>
+
+                <!-- Kannada / English Language Switcher -->
+                <div class="dropdown">
+                    <button class="btn btn-light btn-sm border dropdown-toggle d-flex align-items-center gap-1 shadow-sm px-2 py-1" type="button" data-bs-toggle="dropdown">
+                        <i class="bi bi-translate text-success fs-6"></i>
+                        <span class="fw-bold small text-dark">
+                            {% if current_lang == 'kn' %}ಕನ್ನಡ (KN){% else %}English (EN){% endif %}
+                        </span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                        <li class="dropdown-header small text-muted">{{ _('switch_language') }}</li>
+                        <li>
+                            <a class="dropdown-item d-flex align-items-center justify-content-between {% if current_lang == 'en' %}active bg-success{% endif %}" 
+                               href="{{ url_for('set_language', lang_code='en', next=request.path) }}">
+                                <span>English</span>
+                                {% if current_lang == 'en' %}<i class="bi bi-check-lg ms-2"></i>{% endif %}
+                            </a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item d-flex align-items-center justify-content-between {% if current_lang == 'kn' %}active bg-success{% endif %}" 
+                               href="{{ url_for('set_language', lang_code='kn', next=request.path) }}">
+                                <span>ಕನ್ನಡ (Kannada)</span>
+                                {% if current_lang == 'kn' %}<i class="bi bi-check-lg ms-2"></i>{% endif %}
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- User Profile Pill -->
+                <div class="dropdown">
+                    <button class="btn btn-light btn-sm border dropdown-toggle d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown">
+                        <div class="bg-success text-white rounded-circle d-flex align-items-center justify-content-center" style="width: 28px; height: 28px; font-size: 0.8rem; font-weight: 700;">
+                            {{ current_user.full_name[0] if current_user else 'A' }}
+                        </div>
+                        <span class="d-none d-sm-inline fw-semibold small">{{ current_user.full_name if current_user else _('role_admin') }}</span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                        <li class="dropdown-header">
+                            <span class="fw-bold">{{ current_user.full_name if current_user else 'Admin' }}</span>
+                            <span class="d-block small text-muted">{{ _('role_admin') }}</span>
+                        </li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item text-danger" href="{{ url_for('auth.logout') }}"><i class="bi bi-box-arrow-right me-2"></i>{{ _('nav_logout') }}</a></li>
+                    </ul>
+                </div>
+            </div>
+        </header>
+
+        <!-- Page Container -->
+        <main class="page-container">
+            <!-- Flash Messages -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }} alert-dismissible fade show d-flex align-items-center gap-2 mb-4" role="alert">
+                            {% if category == 'success' %}
+                                <i class="bi bi-check-circle-fill fs-5"></i>
+                            {% elif category == 'danger' %}
+                                <i class="bi bi-x-circle-fill fs-5"></i>
+                            {% elif category == 'warning' %}
+                                <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+                            {% else %}
+                                <i class="bi bi-info-circle-fill fs-5"></i>
+                            {% endif %}
+                            <div>{{ message }}</div>
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            {% block content %}{% endblock %}
+        </main>
+
+        <!-- Footer -->
+        <footer class="app-footer no-print">
+            <div>
+                <span class="fw-semibold text-success">{{ app_name }}</span> &bull; {{ _('tagline') }}
+            </div>
+            <div>
+                <span>FEFO Compliance &bull; Bilingual (EN / ಕನ್ನಡ)</span>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Scripts (Offline local with CDN fallback) -->
+    <script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/chart.umd.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>
+

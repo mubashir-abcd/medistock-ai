@@ -1,0 +1,429 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ _('pos_title') }} - MediStock{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between mb-4 gap-3">
+    <div>
+        <h3 class="fw-bold mb-1" style="letter-spacing: -0.02em;">
+            <i class="bi bi-receipt-cutoff text-success me-2"></i>{{ _('pos_title') }}
+        </h3>
+        <p class="text-muted small mb-0">{{ _('pos_subtitle') }}</p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <span class="badge bg-light text-dark border px-3 py-2 font-monospace fs-6">
+            {{ _('invoice_no') }}: <strong class="text-success">{{ suggested_inv }}</strong>
+        </span>
+        <a href="{{ url_for('billing.sales_history') }}" class="btn btn-outline-secondary btn-sm bg-white">
+            <i class="bi bi-clock-history me-1"></i> {{ _('nav_sales_history') }}
+        </a>
+    </div>
+</div>
+
+<form method="POST" action="{{ url_for('billing.pos_checkout') }}" id="posForm">
+    <div class="row g-4">
+        <!-- LEFT COLUMN: Patient Info & Cart Items (8 cols) -->
+        <div class="col-12 col-xl-8">
+            <!-- 1. Customer & Doctor Card -->
+            <div class="card p-3 p-md-4 mb-4">
+                <h6 class="fw-bold text-dark mb-3">
+                    <i class="bi bi-person-badge text-success me-2"></i>{{ _('customer_details') }}
+                </h6>
+                <div class="row g-3">
+                    <div class="col-12 col-md-5">
+                        <label class="form-label">{{ _('customer_name') }} <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" name="customer_name" id="customer_name" value="Cash Customer" required placeholder="e.g. Ramesh Kumar / ರಮೇಶ್">
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <label class="form-label">{{ _('customer_phone') }}</label>
+                        <input type="tel" class="form-control" name="customer_phone" placeholder="e.g. 9876543210">
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label class="form-label">{{ _('doctor_name') }}</label>
+                        <input type="text" class="form-control" name="doctor_name" placeholder="e.g. Dr. Patil (MBBS)">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. Medicine Selector Bar -->
+            <div class="card p-3 mb-4 bg-light border-0">
+                <div class="row g-2 align-items-end">
+                    <div class="col-12 col-md-7">
+                        <label class="form-label fw-bold text-dark">{{ _('select_medicine') }}</label>
+                        <select class="form-select" id="medicineSelect">
+                            <option value="">-- Choose medicine to add / ಔಷಧಿ ಆಯ್ಕೆಮಾಡಿ --</option>
+                            {% for m in medicines %}
+                                <option value="{{ m.id }}" 
+                                        data-name="{{ m.name }}"
+                                        data-name-kn="{{ m.name_kn or '' }}"
+                                        data-unit="{{ m.unit }}"
+                                        data-price="{{ m.selling_price }}"
+                                        data-stock="{{ m.available_stock }}"
+                                        {% if m.available_stock <= 0 %}disabled{% endif %}>
+                                    {{ m.name }} {% if m.name_kn %}({{ m.name_kn }}){% endif %} 
+                                    - ₹{{ "%.2f"|format(m.selling_price) }} [Stock: {{ m.available_stock }} {{ m.unit }}]
+                                    {% if m.available_stock <= 0 %}(Out of Stock){% endif %}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label fw-bold text-dark">{{ _('th_qty') }}</label>
+                        <input type="number" class="form-control text-center font-monospace" id="quickQty" value="1" min="1">
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <button type="button" class="btn btn-primary-green w-100 fw-semibold" id="btnAddItem">
+                            <i class="bi bi-plus-lg me-1"></i> {{ _('add_to_bill') }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. Cart / Line Items Table -->
+            <div class="card">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold mb-0 text-dark">
+                        <i class="bi bi-cart3 text-success me-2"></i>{{ _('bill_items_title') }}
+                    </h6>
+                    <span class="badge bg-success-subtle text-success border border-success-subtle" id="cartCountBadge">0 Items</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table align-middle" id="cartTable">
+                        <thead>
+                            <tr>
+                                <th style="width: 40px;">#</th>
+                                <th>{{ _('th_details') }}</th>
+                                <th style="width: 120px;">{{ _('th_selling_price') }}</th>
+                                <th style="width: 140px;">{{ _('th_qty') }}</th>
+                                <th style="width: 120px;">Total (₹)</th>
+                                <th style="width: 50px;" class="text-center">{{ _('th_action') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cartTableBody">
+                            <tr id="emptyCartRow">
+                                <td colspan="6" class="text-center py-5 text-muted">
+                                    <i class="bi bi-cart-x fs-1 d-block mb-2 text-secondary"></i>
+                                    <span>No medicines added to bill yet. Select a medicine above and click "Add to Bill".</span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT COLUMN: Real-Time Financial Summary & Checkout (4 cols) -->
+        <div class="col-12 col-xl-4">
+            <div class="card p-4 shadow-sm sticky-top" style="top: 80px;">
+                <h5 class="fw-bold text-dark border-bottom pb-3 mb-3">
+                    <i class="bi bi-calculator text-success me-2"></i>Billing Summary
+                </h5>
+
+                <!-- Subtotal -->
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted">{{ _('subtotal') }}:</span>
+                    <span class="fw-bold text-dark fs-5 font-monospace">₹<span id="subtotalDisplay">0.00</span></span>
+                </div>
+
+                <!-- Discount -->
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label class="form-label small mb-0 text-muted">{{ _('discount') }}:</label>
+                        <span class="text-danger small font-monospace">-₹<span id="discountAmountDisplay">0.00</span></span>
+                    </div>
+                    <div class="input-group input-group-sm">
+                        <input type="number" step="0.5" min="0" max="100" class="form-control text-end" name="discount_percentage" id="discountPct" value="0.0">
+                        <span class="input-group-text">%</span>
+                    </div>
+                </div>
+
+                <!-- Configurable GST Tax -->
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label class="form-label small mb-0 text-muted">{{ _('tax_gst') }}:</label>
+                        <span class="text-success small font-monospace">+₹<span id="taxAmountDisplay">0.00</span></span>
+                    </div>
+                    <div class="d-flex gap-1 mb-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary flex-fill tax-preset-btn" data-tax="0">0%</button>
+                        <button type="button" class="btn btn-sm btn-primary-green flex-fill tax-preset-btn" data-tax="5">5% (GST)</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary flex-fill tax-preset-btn" data-tax="12">12%</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary flex-fill tax-preset-btn" data-tax="18">18%</button>
+                    </div>
+                    <div class="input-group input-group-sm">
+                        <input type="number" step="0.5" min="0" max="50" class="form-control text-end" name="tax_percentage" id="taxPct" value="5.0">
+                        <span class="input-group-text">% GST</span>
+                    </div>
+                </div>
+
+                <hr class="my-3">
+
+                <!-- Grand Total -->
+                <div class="p-3 bg-light rounded-3 text-center mb-4 border">
+                    <span class="small text-muted fw-bold text-uppercase d-block mb-1">{{ _('grand_total') }}</span>
+                    <div class="fs-2 fw-bold text-success font-monospace" style="letter-spacing: -0.02em;">
+                        ₹<span id="grandTotalDisplay">0.00</span>
+                    </div>
+                </div>
+
+                <!-- Payment Method -->
+                <div class="mb-3">
+                    <label class="form-label fw-bold text-dark">{{ _('payment_method') }} <span class="text-danger">*</span></label>
+                    <div class="d-flex gap-2 mb-2">
+                        <input type="radio" class="btn-check" name="payment_method" id="payCash" value="CASH" checked autocomplete="off">
+                        <label class="btn btn-sm btn-outline-success flex-fill py-2" for="payCash">
+                            <i class="bi bi-cash me-1"></i> {{ _('pay_cash') }}
+                        </label>
+
+                        <input type="radio" class="btn-check" name="payment_method" id="payUPI" value="UPI" autocomplete="off">
+                        <label class="btn btn-sm btn-outline-primary flex-fill py-2" for="payUPI">
+                            <i class="bi bi-qr-code-scan me-1"></i> {{ _('pay_upi') }}
+                        </label>
+
+                        <input type="radio" class="btn-check" name="payment_method" id="payCard" value="CARD" autocomplete="off">
+                        <label class="btn btn-sm btn-outline-dark flex-fill py-2" for="payCard">
+                            <i class="bi bi-credit-card me-1"></i> {{ _('pay_card') }}
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Optional Payment Reference (UPI / Card) -->
+                <div class="mb-4 d-none" id="paymentRefGroup">
+                    <label class="form-label small text-muted">{{ _('payment_ref') }}</label>
+                    <input type="text" class="form-control form-control-sm font-monospace" name="payment_ref" id="payment_ref" placeholder="UPI Ref ID or Card Last 4 Digits">
+                </div>
+
+                <!-- Submit Button -->
+                <button type="submit" class="btn btn-primary-green w-100 py-3 fw-bold fs-6 shadow" id="btnSubmitBill" disabled>
+                    <i class="bi bi-printer me-2"></i>{{ _('btn_complete_bill') }}
+                </button>
+            </div>
+        </div>
+    </div>
+</form>
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const medicineSelect = document.getElementById('medicineSelect');
+    const quickQty = document.getElementById('quickQty');
+    const btnAddItem = document.getElementById('btnAddItem');
+    const cartTableBody = document.getElementById('cartTableBody');
+    const emptyCartRow = document.getElementById('emptyCartRow');
+    const cartCountBadge = document.getElementById('cartCountBadge');
+
+    const subtotalDisplay = document.getElementById('subtotalDisplay');
+    const discountPctInput = document.getElementById('discountPct');
+    const discountAmountDisplay = document.getElementById('discountAmountDisplay');
+    const taxPctInput = document.getElementById('taxPct');
+    const taxAmountDisplay = document.getElementById('taxAmountDisplay');
+    const grandTotalDisplay = document.getElementById('grandTotalDisplay');
+    const btnSubmitBill = document.getElementById('btnSubmitBill');
+
+    const payUPI = document.getElementById('payUPI');
+    const payCard = document.getElementById('payCard');
+    const payCash = document.getElementById('payCash');
+    const paymentRefGroup = document.getElementById('paymentRefGroup');
+
+    let cart = [];
+
+    // Toggle Payment Ref input for UPI and Card
+    function updatePaymentRefVisibility() {
+        if (payUPI.checked || payCard.checked) {
+            paymentRefGroup.classList.remove('d-none');
+        } else {
+            paymentRefGroup.classList.add('d-none');
+        }
+    }
+    payUPI.addEventListener('change', updatePaymentRefVisibility);
+    payCard.addEventListener('change', updatePaymentRefVisibility);
+    payCash.addEventListener('change', updatePaymentRefVisibility);
+
+    // Tax Preset Buttons
+    document.querySelectorAll('.tax-preset-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            document.querySelectorAll('.tax-preset-btn').forEach(b => {
+                b.classList.remove('btn-primary-green');
+                b.classList.add('btn-outline-secondary');
+            });
+            this.classList.remove('btn-outline-secondary');
+            this.classList.add('btn-primary-green');
+            taxPctInput.value = this.getAttribute('data-tax');
+            recalculateTotals();
+        });
+    });
+
+    discountPctInput.addEventListener('input', recalculateTotals);
+    taxPctInput.addEventListener('input', recalculateTotals);
+
+    // Add Item to Cart
+    btnAddItem.addEventListener('click', function () {
+        const selectedOption = medicineSelect.selectedOptions[0];
+        if (!selectedOption || !selectedOption.value) {
+            alert('Please select a medicine first.');
+            return;
+        }
+
+        const medId = parseInt(selectedOption.value);
+        const name = selectedOption.getAttribute('data-name');
+        const nameKn = selectedOption.getAttribute('data-name-kn') || '';
+        const unit = selectedOption.getAttribute('data-unit');
+        const price = parseFloat(selectedOption.getAttribute('data-price')) || 0.0;
+        const maxStock = parseInt(selectedOption.getAttribute('data-stock')) || 0;
+        const qty = parseInt(quickQty.value) || 1;
+
+        if (qty <= 0) {
+            alert('Quantity must be greater than zero.');
+            return;
+        }
+
+        // Check if item already exists in cart
+        const existingIndex = cart.findIndex(item => item.id === medId);
+        if (existingIndex > -1) {
+            const newTotalQty = cart[existingIndex].quantity + qty;
+            if (newTotalQty > maxStock) {
+                alert(`Cannot add ${qty} more! Maximum available non-expired stock is ${maxStock} ${unit}.`);
+                return;
+            }
+            cart[existingIndex].quantity = newTotalQty;
+        } else {
+            if (qty > maxStock) {
+                alert(`Requested quantity (${qty}) exceeds available stock (${maxStock} ${unit}).`);
+                return;
+            }
+            cart.push({
+                id: medId,
+                name: name,
+                nameKn: nameKn,
+                unit: unit,
+                price: price,
+                maxStock: maxStock,
+                quantity: qty
+            });
+        }
+
+        renderCart();
+        medicineSelect.value = '';
+        quickQty.value = 1;
+    });
+
+    // Render Cart HTML
+    function renderCart() {
+        cartTableBody.innerHTML = '';
+
+        if (cart.length === 0) {
+            cartTableBody.appendChild(emptyCartRow);
+            cartCountBadge.textContent = '0 Items';
+            btnSubmitBill.disabled = true;
+            recalculateTotals();
+            return;
+        }
+
+        btnSubmitBill.disabled = false;
+        cartCountBadge.textContent = `${cart.length} Item${cart.length > 1 ? 's' : ''}`;
+
+        cart.forEach((item, index) => {
+            const lineTotal = item.price * item.quantity;
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="text-muted fw-bold">${index + 1}</td>
+                <td>
+                    <div class="fw-bold text-dark">
+                        ${item.name}
+                        ${item.nameKn ? `<span class="badge bg-success-subtle text-success border border-success-subtle ms-1" style="font-size: 0.78rem;">${item.nameKn}</span>` : ''}
+                    </div>
+                    <small class="text-muted">${item.unit} &bull; Max: ${item.maxStock}</small>
+                    <input type="hidden" name="medicine_id[]" value="${item.id}">
+                </td>
+                <td class="font-monospace">₹${item.price.toFixed(2)}</td>
+                <td>
+                    <div class="input-group input-group-sm" style="max-width: 120px;">
+                        <button type="button" class="btn btn-outline-secondary btn-minus" data-index="${index}">-</button>
+                        <input type="number" class="form-control text-center font-monospace qty-input" 
+                               name="quantity[]" value="${item.quantity}" min="1" max="${item.maxStock}" data-index="${index}">
+                        <button type="button" class="btn btn-outline-secondary btn-plus" data-index="${index}">+</button>
+                    </div>
+                </td>
+                <td class="fw-bold font-monospace text-dark">₹${lineTotal.toFixed(2)}</td>
+                <td class="text-center">
+                    <button type="button" class="btn btn-sm btn-outline-danger btn-remove" data-index="${index}">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </td>
+            `;
+            cartTableBody.appendChild(tr);
+        });
+
+        // Attach listeners for dynamic row events
+        document.querySelectorAll('.btn-minus').forEach(b => {
+            b.addEventListener('click', function () {
+                const idx = parseInt(this.getAttribute('data-index'));
+                if (cart[idx].quantity > 1) {
+                    cart[idx].quantity -= 1;
+                    renderCart();
+                }
+            });
+        });
+
+        document.querySelectorAll('.btn-plus').forEach(b => {
+            b.addEventListener('click', function () {
+                const idx = parseInt(this.getAttribute('data-index'));
+                if (cart[idx].quantity < cart[idx].maxStock) {
+                    cart[idx].quantity += 1;
+                    renderCart();
+                } else {
+                    alert(`Maximum available stock reached (${cart[idx].maxStock}).`);
+                }
+            });
+        });
+
+        document.querySelectorAll('.qty-input').forEach(input => {
+            input.addEventListener('change', function () {
+                const idx = parseInt(this.getAttribute('data-index'));
+                let val = parseInt(this.value) || 1;
+                if (val < 1) val = 1;
+                if (val > cart[idx].maxStock) {
+                    alert(`Maximum available stock is ${cart[idx].maxStock}.`);
+                    val = cart[idx].maxStock;
+                }
+                cart[idx].quantity = val;
+                renderCart();
+            });
+        });
+
+        document.querySelectorAll('.btn-remove').forEach(b => {
+            b.addEventListener('click', function () {
+                const idx = parseInt(this.getAttribute('data-index'));
+                cart.splice(idx, 1);
+                renderCart();
+            });
+        });
+
+        recalculateTotals();
+    }
+
+    // Real-Time Total Calculations
+    function recalculateTotals() {
+        let subtotal = 0.0;
+        cart.forEach(item => {
+            subtotal += item.price * item.quantity;
+        });
+
+        const discountPct = parseFloat(discountPctInput.value) || 0.0;
+        const discountAmount = subtotal * (discountPct / 100.0);
+        const taxable = Math.max(0, subtotal - discountAmount);
+
+        const taxPct = parseFloat(taxPctInput.value) || 0.0;
+        const taxAmount = taxable * (taxPct / 100.0);
+
+        const grandTotal = taxable + taxAmount;
+
+        subtotalDisplay.textContent = subtotal.toFixed(2);
+        discountAmountDisplay.textContent = discountAmount.toFixed(2);
+        taxAmountDisplay.textContent = taxAmount.toFixed(2);
+        grandTotalDisplay.textContent = grandTotal.toFixed(2);
+    }
+});
+</script>
+{% endblock %}
+{% endblock %}
+

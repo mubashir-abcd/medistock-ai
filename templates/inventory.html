@@ -1,0 +1,318 @@
+{% extends 'base.html' %}
+
+{% block title %}Inventory & Batches - MediStock{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between mb-4 gap-3">
+    <div>
+        <h3 class="fw-bold mb-1" style="letter-spacing: -0.02em;">Batch Inventory Management</h3>
+        <p class="text-muted small mb-0">Track stock at the batch level with individual expiry tracking, prices, and FEFO dispatching.</p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <button type="button" class="btn btn-primary-green btn-sm d-flex align-items-center gap-1 shadow-sm" data-bs-toggle="modal" data-bs-target="#addBatchModal">
+            <i class="bi bi-plus-circle"></i> Add New Batch
+        </button>
+        <button type="button" class="btn btn-outline-primary btn-sm d-flex align-items-center gap-1 bg-white" data-bs-toggle="modal" data-bs-target="#dispatchModal">
+            <i class="bi bi-box-arrow-up"></i> FEFO Dispatch
+        </button>
+    </div>
+</div>
+
+<!-- =======================================================================
+     SEARCH & FILTER BAR
+     ======================================================================= -->
+<div class="card p-3 mb-4">
+    <form method="GET" action="{{ url_for('inventory.list_batches') }}" class="row g-2 align-items-center">
+        <!-- Search Input -->
+        <div class="col-12 col-md-5">
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-white text-muted"><i class="bi bi-search"></i></span>
+                <input type="text" class="form-control" name="q" value="{{ search_query }}" placeholder="Search batch number, medicine name...">
+            </div>
+        </div>
+
+        <!-- Medicine Dropdown Filter -->
+        <div class="col-12 col-md-4">
+            <select class="form-select form-select-sm" name="medicine_id" onchange="this.form.submit()">
+                <option value="">All Medicines ({{ medicines|length }})</option>
+                {% for m in medicines %}
+                    <option value="{{ m.id }}" {% if selected_medicine_id == m.id %}selected{% endif %}>{{ m.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Filter Buttons -->
+        <div class="col-12 col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-sm btn-primary-green w-50">
+                <i class="bi bi-funnel me-1"></i> Filter
+            </button>
+            <a href="{{ url_for('inventory.list_batches') }}" class="btn btn-sm btn-light border w-50">
+                Reset
+            </a>
+        </div>
+    </form>
+</div>
+
+<!-- =======================================================================
+     BATCHES DATA TABLE
+     ======================================================================= -->
+<div class="card">
+    <div class="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
+        <h6 class="fw-bold mb-0 text-dark">
+            Showing {{ batches|length }} stock batches
+        </h6>
+        <span class="text-muted small">Dispatches adhere strictly to FEFO (First Expiry, First Out)</span>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>Batch #</th>
+                    <th>Medicine</th>
+                    <th>Available Qty</th>
+                    <th>Expiry Date</th>
+                    <th>Status</th>
+                    <th>Purchase Price</th>
+                    <th>Selling Price</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if batches %}
+                    {% for b in batches %}
+                    <tr class="{{ b.row_class }}">
+                        <td>
+                            <span class="font-monospace fw-bold text-dark">{{ b.batch_number }}</span>
+                            <small class="d-block text-muted">ID #{{ b.id }}</small>
+                        </td>
+                        <td>
+                            <div class="fw-bold text-dark">{{ b.medicine_name }}</div>
+                            <small class="text-muted">{{ b.category }}</small>
+                        </td>
+                        <td>
+                            {% if b.current_quantity == 0 %}
+                                <span class="badge bg-secondary">0 (Depleted)</span>
+                            {% elif b.is_expired %}
+                                <span class="badge bg-danger">{{ b.current_quantity }} (Expired)</span>
+                            {% else %}
+                                <span class="fw-bold text-dark fs-6">{{ b.current_quantity }}</span>
+                                <small class="text-muted">{{ b.unit }}</small>
+                            {% endif %}
+                            <small class="d-block text-secondary" style="font-size: 0.72rem;">Initial: {{ b.initial_quantity }}</small>
+                        </td>
+                        <td>
+                            <div class="fw-semibold {% if b.is_expired %}text-danger{% endif %}">
+                                {{ b.expiry_date|format_date }}
+                            </div>
+                            <small class="text-muted">Purchased: {{ b.purchase_date|format_date }}</small>
+                        </td>
+                        <td>
+                            <span class="badge-status {{ b.badge_class }}">
+                                {% if b.is_expired %}
+                                    <i class="bi bi-x-circle-fill"></i>
+                                {% elif b.status == 'EXPIRING_7_DAYS' %}
+                                    <i class="bi bi-alarm-fill"></i>
+                                {% elif b.status == 'EXPIRING_30_DAYS' %}
+                                    <i class="bi bi-exclamation-circle-fill"></i>
+                                {% else %}
+                                    <i class="bi bi-check-circle-fill"></i>
+                                {% endif %}
+                                {{ b.label }}
+                            </span>
+                        </td>
+                        <td class="text-muted small">₹{{ "%.2f"|format(b.purchase_price) }}</td>
+                        <td class="fw-semibold text-success small">₹{{ "%.2f"|format(b.selling_price) }}</td>
+                        <td class="text-end">
+                            <button type="button" class="btn btn-sm btn-light border text-muted" 
+                                    data-bs-toggle="modal" data-bs-target="#adjustModal"
+                                    data-batch-id="{{ b.id }}"
+                                    data-batch-number="{{ b.batch_number }}"
+                                    data-current-qty="{{ b.current_quantity }}"
+                                    title="Adjust Stock Quantity or Dispose">
+                                <i class="bi bi-sliders me-1"></i> Adjust
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="8" class="text-center py-5 text-muted">
+                            <i class="bi bi-boxes fs-1 d-block mb-2 text-secondary"></i>
+                            No stock batches found. Click "Add New Batch" to add stock.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- =======================================================================
+     MODAL 1: ADD NEW STOCK BATCH
+     ======================================================================= -->
+<div class="modal fade" id="addBatchModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold text-dark"><i class="bi bi-plus-circle text-success me-2"></i>Add Stock Batch</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('inventory.add_batch') }}">
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Select Medicine <span class="text-danger">*</span></label>
+                            <select class="form-select" name="medicine_id" required>
+                                <option value="">Choose medicine...</option>
+                                {% for m in medicines %}
+                                    <option value="{{ m.id }}">{{ m.name }} ({{ m.unit }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Batch Number <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control font-monospace" name="batch_number" placeholder="e.g. BATCH-2026-X1" required>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label">Quantity <span class="text-danger">*</span></label>
+                            <input type="number" class="form-control" name="quantity" min="1" placeholder="Units received" required>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label">Purchase Date <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control" name="purchase_date" required>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label">Expiry Date <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control" name="expiry_date" required>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Purchase Cost (per unit) <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text">₹</span>
+                                <input type="number" step="0.01" min="0" class="form-control" name="purchase_price" placeholder="0.00" required>
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Selling MRP (per unit) <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text">₹</span>
+                                <input type="number" step="0.01" min="0" class="form-control" name="selling_price" placeholder="0.00" required>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Supplier PO Reference / Invoice No.</label>
+                            <input type="text" class="form-control" name="reference_no" placeholder="Optional PO-2026-00X invoice reference">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary-green px-4 fw-semibold">Save Stock Batch</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- =======================================================================
+     MODAL 2: FEFO STOCK DISPATCH (Prescription / Sale)
+     ======================================================================= -->
+<div class="modal fade" id="dispatchModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold text-dark"><i class="bi bi-box-arrow-up text-primary me-2"></i>FEFO Stock Dispatch</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('inventory.dispatch_stock') }}">
+                <div class="modal-body">
+                    <div class="alert alert-info py-2 small mb-3">
+                        <i class="bi bi-info-circle me-1"></i>
+                        <strong>FEFO Automated Priority:</strong> The system will automatically deduct stock from the earliest expiring valid non-expired batch. Expired stock is strictly rejected.
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Medicine to Dispatch <span class="text-danger">*</span></label>
+                        <select class="form-select" name="medicine_id" id="dispatchMedicineSelect" required>
+                            <option value="">Select medicine...</option>
+                            {% for m in medicines %}
+                                <option value="{{ m.id }}">{{ m.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <div id="dispatchMedInfo" class="form-text text-muted"></div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Quantity to Dispatch <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" name="quantity" min="1" placeholder="Number of units" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Reason / Department</label>
+                        <input type="text" class="form-control" name="reason" value="Patient prescription dispensing" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Prescription / Invoice Reference</label>
+                        <input type="text" class="form-control" name="reference_no" placeholder="e.g. RX-2026-9041">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary px-4 fw-semibold">Confirm FEFO Dispatch</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- =======================================================================
+     MODAL 3: ADJUST BATCH QUANTITY / DISPOSAL
+     ======================================================================= -->
+<div class="modal fade" id="adjustModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold text-dark"><i class="bi bi-sliders text-warning me-2"></i>Adjust Batch Quantity</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('inventory.adjust_batch') }}">
+                <input type="hidden" name="batch_id" id="adjustBatchId">
+                <div class="modal-body">
+                    <div class="fw-bold mb-2 text-dark" id="adjustBatchLabel">Batch Details</div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Action / Type <span class="text-danger">*</span></label>
+                        <select class="form-select" name="movement_type" required>
+                            <option value="ADJUSTMENT">Stock Count Reconciliation (Adjustment)</option>
+                            <option value="DISPOSAL">Quarantine &amp; Safe Disposal (Damaged / Expired)</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">New Current Quantity <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" name="new_quantity" id="adjustNewQuantity" min="0" required>
+                        <div class="form-text">Set to 0 if the batch is being disposed or completely discarded.</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Reason for Modification <span class="text-danger">*</span></label>
+                        <textarea class="form-control" name="reason" rows="2" placeholder="e.g. Physical inventory reconciliation count or damaged vials safely destroyed" required></textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Audit Reference Number</label>
+                        <input type="text" class="form-control" name="reference_no" placeholder="e.g. AUDIT-2026-Q1">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-warning px-4 fw-semibold text-dark">Save Stock Adjustment</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
