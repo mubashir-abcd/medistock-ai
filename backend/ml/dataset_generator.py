@@ -1,7 +1,7 @@
 """
 Reproducible Synthetic Pharmacy Dataset Generator for MediStock AI (Phase 4).
 Generates:
-  - 52 distinct medicines across 10 therapeutic categories
+  - 60 distinct medicines across 14 therapeutic categories
   - 5 suppliers with realistic lead times & return policies
   - 3 pharmacy branches with distinct demand profiles (HIGH, MEDIUM, LOW)
   - Multiple batches per medicine (active, near-expiry excess, expired)
@@ -22,7 +22,7 @@ SYNTHETIC_SUPPLIERS = [
     ('Karnataka Generic Drug House', 'Mahesh Gowda', '+91 98450 11005', 'kgh@generics.demo', 'KR Road, Mysuru', 7, 30, '30-day return window; bulk discounts on 200+ units.'),
 ]
 
-# 52 realistic medicines: (name, generic, category, manufacturer, form, unit, storage, reorder, base_daily_demand, seasonal_peak_month, purchase_price, selling_price)
+# 60 realistic medicines: (name, generic, category, manufacturer, form, unit, storage, reorder, base_daily_demand, seasonal_peak_month, purchase_price, selling_price)
 SYNTHETIC_MEDICINES = [
     ('Dolo 650', 'Paracetamol 650mg', 'Analgesics', 'Micro Labs', 'Tablets', 'Tablets', 'Room Temp (15-25C)', 80, 14.0, 11, 1.80, 3.20),
     ('Calpol 500', 'Paracetamol 500mg', 'Analgesics', 'GSK', 'Tablets', 'Tablets', 'Room Temp (15-25C)', 60, 9.5, 11, 1.40, 2.50),
@@ -76,12 +76,20 @@ SYNTHETIC_MEDICINES = [
     ('Moxiflox Eye Drops', 'Moxifloxacin 0.5%', 'Ophthalmology', 'Sun Pharma', 'Drops', 'Bottles', 'Cool Dry (<25C)', 20, 1.4, 8, 72.00, 118.00),
     ('Voveran Emulgel 30g', 'Diclofenac Diethylamine', 'Topical Analgesic', 'Novartis', 'Gel', 'Tubes', 'Room Temp (15-25C)', 30, 3.7, 12, 85.00, 138.00),
     ('Electral ORS Powder', 'WHO Oral Rehydration Salts', 'Electrolytes', 'FDC Ltd', 'Sachets', 'Sachets', 'Room Temp (15-25C)', 60, 7.6, 5, 14.00, 22.00),
+    ('Paracip 650', 'Paracetamol 650mg', 'Analgesics', 'Cipla', 'Tablets', 'Tablets', 'Room Temp (15-25C)', 60, 14.0, 8, 1.90, 3.30),
+    ('Clavam 625', 'Amoxicillin + Clavulanic Acid', 'Antibiotics', 'Alkem', 'Tablets', 'Tablets', 'Cool Dry (<25C)', 40, 8.5, 11, 14.00, 21.50),
+    ('Metformin 850 SR', 'Metformin Hydrochloride 850mg', 'Antidiabetic', 'Sun Pharma', 'Tablets', 'Tablets', 'Room Temp (15-25C)', 50, 11.0, 4, 2.80, 5.20),
+    ('Olmesar 20', 'Olmesartan Medoxomil 20mg', 'Cardiovascular', 'Macleods', 'Tablets', 'Tablets', 'Room Temp (<30C)', 35, 7.0, 1, 7.20, 12.80),
+    ('Montek AB', 'Montelukast + Acebrophylline', 'Respiratory', 'Sun Pharma', 'Tablets', 'Tablets', 'Cool Dry (<25C)', 35, 6.5, 12, 12.50, 20.00),
+    ('Limcee 500mg', 'Ascorbic Acid (Vitamin C)', 'Vitamins', 'Abbott', 'Chewable Tablets', 'Tablets', 'Cool Dry (<25C)', 70, 16.0, 11, 1.60, 2.90),
+    ('Nexpro RD 40', 'Esomeprazole + Domperidone', 'Gastrointestinal', 'Torrent Pharma', 'Capsules', 'Capsules', 'Room Temp (15-25C)', 45, 9.5, 5, 9.00, 15.60),
+    ('Gabapin NT 400', 'Gabapentin + Nortriptyline', 'Neurology', 'Intas Pharma', 'Tablets', 'Tablets', 'Cool Dry (<25C)', 25, 4.5, 2, 11.80, 19.50),
 ]
 
 
 def seed_synthetic_dataset(db_path=None, force=False):
     """
-    Populates 52 medicines, 5 suppliers, multiple batches across 3 branches,
+    Populates 60 medicines, 5 suppliers, multiple batches across 3 branches,
     and 365 days of reproducible synthetic sales (seed=42).
     """
     conn = create_connection(db_path)
@@ -117,7 +125,7 @@ def seed_synthetic_dataset(db_path=None, force=False):
             row = conn.execute("SELECT id FROM suppliers WHERE name = ?", (sup[0],)).fetchone()
             supplier_ids.append(row['id'])
 
-        # 2. Insert 52 Medicines
+        # 2. Insert 60 Medicines
         med_records = []
         for idx, med in enumerate(SYNTHETIC_MEDICINES, start=1):
             name, gen, cat, mfr, form, unit, storage, reorder, base_demand, peak_mo, p_price, s_price = med
