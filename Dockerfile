@@ -29,6 +29,9 @@ COPY --from=frontend-builder /app/frontend/dist ./frontend/dist
 
 RUN mkdir -p /app/backend/uploads /app/backend/models_store
 
+# Pre-seed SQLite DB & pre-train ML models at build time so cold starts take seconds, not minutes.
+RUN python -c "from backend.app import create_ai_app; create_ai_app(initialize_db=True, auto_bootstrap_ai=True)"
+
 EXPOSE 5001
 
 # Single worker avoids concurrent first-run SQLite seeding/ML bootstrap races.
